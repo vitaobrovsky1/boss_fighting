@@ -1,0 +1,249 @@
+
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIXEL SLAYER</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#100e20;color:white;
+ font-family:monospace;text-align:center;
+ image-rendering:pixelated;
+}
+button{
+ background:#f5b942;color:#21152b;
+ border:4px solid #fff1bd;
+ padding:13px 20px;font:bold 17px monospace;
+ cursor:pointer;margin:7px;
+ box-shadow:0 5px #986522;
+}
+button:active{transform:translateY(4px);box-shadow:none}
+button:disabled{opacity:.4}
+.screen{display:none;max-width:850px;margin:auto;padding:25px 15px}
+.screen.active{display:block}
+h1{font-size:clamp(30px,7vw,55px);color:#ffcb50;
+ text-shadow:4px 4px #a33b55}
+h2{color:#8cecff}
+.small{color:#aaa}
+.arena{
+ margin:20px auto;background:#211b3c;
+ border:5px solid #a68be8;
+ max-width:750px;padding:20px 10px 0;
+ position:relative;overflow:hidden;
+}
+.sky{height:210px;position:relative;
+ background:linear-gradient(#29265d,#704b83)}
+.stars{position:absolute;inset:0;
+ background-image:radial-gradient(white 2px,transparent 2px);
+ background-size:39px 37px}
+.fighter{font-size:70px;position:absolute;bottom:10px;
+ filter:drop-shadow(4px 5px #222)}
+.player{left:12%}
+.boss{right:12%;font-size:105px}
+.ground{height:32px;background:#416344;
+ border-top:7px solid #9aca60}
+.stats{display:flex;justify-content:space-between;gap:12px;
+ margin:15px auto;max-width:750px}
+.stat{flex:1;background:#292342;padding:10px;border:3px solid #8e75be}
+.bar{height:17px;background:#542b3c;margin-top:8px}
+.fill{height:100%;background:#ff526b;width:100%;transition:width .2s}
+#playerFill{background:#62db83}
+#message{min-height:55px;color:#ffe08b;font-size:16px;
+ padding:12px}
+.controls{display:flex;justify-content:center;flex-wrap:wrap}
+#flash{position:absolute;inset:0;pointer-events:none}
+@keyframes shake{
+ 0%,100%{transform:translateX(0)}
+ 25%{transform:translateX(-10px)}
+ 75%{transform:translateX(10px)}
+}
+.shake{animation:shake .2s}
+@media(max-width:500px){
+ .fighter{font-size:48px}.boss{font-size:70px}
+ .sky{height:180px}button{padding:12px 13px}
+}
+</style>
+</head>
+<body>
+
+<section id="menu" class="screen active">
+ <p>★ PIXEL STUDIOS PRESENTS ★</p>
+ <h1>PIXEL SLAYER</h1>
+ <h2>THE FINAL BOSS</h2>
+ <div style="font-size:90px">⚔️ 👾 ⚔️</div>
+ <h2>Na čem hraješ?</h2>
+ <button onclick="choose('pc')">🖥 POČÍTAČ</button>
+ <button onclick="choose('mobile')">📱 MOBIL</button>
+ <p class="small">Verze 1.0 • Pixel Battle</p>
+</section>
+
+<section id="tutorial" class="screen">
+ <h1>TUTORIAL</h1>
+ <div id="instructions"></div>
+ <h2>Tvůj úkol</h2>
+ <p>Poraz DRAKONA, démona temné dimenze!</p>
+ <p>❤️ Nenech se zabít.</p>
+ <p>⚔️ Útoč, když máš příležitost.</p>
+ <p>🛡 Braň se před silnými útoky.</p>
+ <p>✨ Speciální útok způsobuje velké poškození.</p>
+ <button onclick="startGame()">ZAČÍT BOJ!</button>
+</section>
+
+<section id="game" class="screen">
+ <h1>⚔️ BOSS FIGHT ⚔️</h1>
+ <div class="stats">
+  <div class="stat">
+   <b>TY ❤️</b>
+   <div class="bar"><div id="playerFill" class="fill"></div></div>
+   <span id="playerHP">100 / 100</span>
+  </div>
+  <div class="stat">
+   <b>DRAKON 👹</b>
+   <div class="bar"><div id="bossFill" class="fill"></div></div>
+   <span id="bossHP">200 / 200</span>
+  </div>
+ </div>
+ <div class="arena" id="arena">
+  <div class="sky">
+   <div class="stars"></div>
+   <div class="fighter player" id="hero">🧙</div>
+   <div class="fighter boss" id="monster">👹</div>
+   <div id="flash"></div>
+  </div>
+  <div class="ground"></div>
+ </div>
+ <div id="message">DRAKON: TAK POJĎ, SLABOCHU!</div>
+ <div class="controls">
+  <button onclick="attack()">⚔️ ÚTOK</button>
+  <button onclick="defend()">🛡 OBRANA</button>
+  <button onclick="special()" id="specialBtn">✨ SPECIÁLNÍ ÚTOK</button>
+ </div>
+ <p class="small">Speciální útok lze použít jednou za 3 tahy.</p>
+</section>
+
+<section id="end" class="screen">
+ <h1 id="endTitle">VÍTĚZSTVÍ!</h1>
+ <div style="font-size:100px" id="endEmoji">🏆</div>
+ <h2 id="endText"></h2>
+ <button onclick="startGame()">HRÁT ZNOVU</button>
+ <button onclick="show('menu')">HLAVNÍ MENU</button>
+</section>
+
+<script>
+let device="pc";
+let hp=100,boss=200,turn=0,guard=false,
+ specialReady=true,ended=false,busy=false;
+
+function show(id){
+ document.querySelectorAll('.screen').forEach(
+  s=>s.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+}
+function choose(d){
+ device=d;
+ document.getElementById('instructions').innerHTML=
+ d==='pc'
+ ? '<p>🖥 Počítač:</p><p>Myší klikni na tlačítka ÚTOK, OBRANA a SPECIÁLNÍ ÚTOK.</p>'
+ : '<p>📱 Mobil:</p><p>Klepni na tlačítka na obrazovce. Hra je přizpůsobena mobilu.</p>';
+ show('tutorial');
+}
+function startGame(){
+ hp=100;boss=200;turn=0;guard=false;
+ specialReady=true;ended=false;busy=false;
+ document.getElementById('hero').textContent='🧙';
+ document.getElementById('monster').textContent='👹';
+ document.getElementById('message').textContent=
+ 'DRAKON: TAK POJĎ, SLABOCHU!';
+ document.getElementById('specialBtn').disabled=false;
+ update();
+ show('game');
+}
+function update(){
+ document.getElementById('playerFill').style.width=hp+'%';
+ document.getElementById('bossFill').style.width=(boss/2)+'%';
+ document.getElementById('playerHP').textContent=hp+' / 100';
+ document.getElementById('bossHP').textContent=boss+' / 200';
+}
+function say(t){
+ document.getElementById('message').textContent=t;
+}
+function animate(id){
+ const el=document.getElementById(id);
+ el.classList.remove('shake');
+ void el.offsetWidth;
+ el.classList.add('shake');
+}
+function finish(win){
+ ended=true;
+ document.getElementById('endTitle').textContent=
+ win?'VÍTĚZSTVÍ!':'GAME OVER';
+ document.getElementById('endEmoji').textContent=
+ win?'🏆':'💀';
+ document.getElementById('endText').textContent=
+ win?'Porazil jsi DRAKONA! Jsi legendární hrdina!'
+ :'DRAKON tě porazil... Zkus to znovu!';
+ show('end');
+}
+function bossTurn(){
+ if(ended)return;
+ busy=true;
+ turn++;
+ let damage=turn%3===0?25:15;
+ if(turn%3===0){
+  say('DRAKON NABÍJÍ OBROVSKÝ ÚTOK!');
+  document.getElementById('monster').textContent='🔥';
+ }else{
+  say('DRAKON ÚTOČÍ!');
+ }
+ setTimeout(()=>{
+  if(guard){
+   damage=Math.floor(damage/3);
+   say('Skvělá obrana! Zásah je slabší.');
+  }else{
+   say('Au! DRAKON tě zasáhl!');
+  }
+  hp=Math.max(0,hp-damage);
+  guard=false;
+  document.getElementById('monster').textContent='👹';
+  animate('hero');
+  update();
+  if(hp<=0){busy=false;finish(false);return;}
+  busy=false;
+ },650);
+}
+function playerAction(message,damage){
+ if(ended||busy)return;
+ boss=Math.max(0,boss-damage);
+ say(message);
+ animate('monster');
+ update();
+ if(boss<=0){finish(true);return;}
+ bossTurn();
+}
+function attack(){
+ if(ended||busy)return;
+ playerAction('ZASÁHL JSI DRAKONA! -25 HP',25);
+}
+function defend(){
+ if(ended||busy)return;
+ guard=true;
+ say('Zaujímáš obranný postoj...');
+ bossTurn();
+}
+function special(){
+ if(ended||busy||!specialReady)return;
+ specialReady=false;
+ document.getElementById('specialBtn').disabled=true;
+ playerAction('✨ MEGA ÚTOK! DRAKON ZTRÁCÍ 55 HP!',55);
+ setTimeout(()=>{
+  if(!ended){
+   specialReady=true;
+   document.getElementById('specialBtn').disabled=false;
+  }
+ },1800);
+}
+</script>
+</body>
+</html>
